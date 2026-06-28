@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AISSATA — Gestion Salon</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#FFFFFF;--soft-pink:#F8C8D4;--mauve:#9B59B6;--deep:#6C3483;--muted:#F5F5F5;--text:#2e2e2e;
+      --radius:12px;--glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{font-family:Poppins,system-ui,Segoe UI,Roboto,Arial;margin:0;background:var(--muted);color:var(--text);-webkit-font-smoothing:antialiased}
+    .app{max-width:900px;margin:0 auto;padding-bottom:84px}
+    header.appbar{background:linear-gradient(120deg,var(--soft-pink),#fff);padding:14px 16px;border-bottom:1px solid rgba(0,0,0,0.05);position:sticky;top:0;z-index:20}
+    header.appbar .title{display:flex;align-items:center;gap:12px}
+    h1{margin:0;font-size:1.1rem}
+    .subtitle{font-size:0.85rem;color:#5a5a5a}
+
+    main.container{padding:16px}
+    /* Cards */
+    .card{background:var(--bg);border-radius:var(--radius);padding:12px;margin-bottom:12px;box-shadow:0 6px 18px rgba(108,52,131,0.06)}
+    .row{display:flex;gap:12px;align-items:center}
+    .col{flex:1}
+
+    /* Bottom nav */
+    nav.bottom-nav{position:fixed;left:0;right:0;bottom:0;height:68px;background:rgba(255,255,255,0.98);display:flex;align-items:center;justify-content:space-around;border-top:1px solid rgba(0,0,0,0.06)}
+    nav.bottom-nav button{background:transparent;border:none;display:flex;flex-direction:column;align-items:center;font-size:12px;padding:6px;color:#444}
+    nav.bottom-nav button.active{color:var(--deep);font-weight:600}
+
+    /* Dashboard */
+    .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .progress{height:12px;background:#eee;border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--soft-pink),var(--mauve));}
+
+    /* Clients list */
+    .client-row{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:10px}
+    .badge{padding:6px 8px;border-radius:999px;font-weight:600;font-size:12px}
+    .badge.red{background:#ffecec;color:#a12}
+    .badge.purple{background:var(--mauve);color:#fff}
+
+    /* Calendar */
+    .week{display:flex;gap:6px;overflow:auto}
+    .day{flex:1;min-width:120px;background:#fff;padding:8px;border-radius:10px}
+    .appt{background:linear-gradient(90deg,var(--soft-pink),#fff);padding:6px;border-radius:8px;margin-bottom:6px;font-size:13px}
+
+    /* Finances tabs */
+    .tabs{display:flex;gap:8px;margin-bottom:8px}
+    .tabs button{flex:1;padding:8px;border-radius:10px;border:none;background:#f2f2f2}
+    .tabs button.active{background:var(--mauve);color:#fff}
+
+    /* Forms & modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.35);z-index:50}
+    .modal.open{display:flex}
+    .modal .sheet{width:96%;max-width:520px;border-radius:14px;padding:14px;background:#fff}
+    label{display:block;font-size:13px;margin-top:8px}
+    input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #eee;margin-top:6px}
+
+    /* Responsive */
+    @media(min-width:800px){.app{padding:12px 24px} .metrics{grid-template-columns:repeat(3,1fr)} }
+  </style>
+  <!-- External CDNs removed for offline/file:// usage -->
+</head>
+<body>
+  <div class="app">
+    <header class="appbar card">
+      <div class="title">
+        <div style="font-size:1.6rem">💅</div>
+        <div>
+          <h1 id="bizName">AISSATA</h1>
+          <div class="subtitle" id="ownerName">Gestion salon</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Sections -->
+      <section id="dashboard" class="view">
+        <div class="card">
+          <div class="row">
+            <div class="col">
+              <div style="font-size:0.9rem;color:#777">Résumé du jour</div>
+              <div class="row" style="margin-top:8px">
+                <div class="card col" style="padding:10px">
+                  <div style="font-size:12px;color:#777">RDV aujourd'hui</div>
+                  <div id="todayCount" style="font-size:20px;font-weight:700">0</div>
+                </div>
+                <div class="card col" style="padding:10px">
+                  <div style="font-size:12px;color:#777">CA prévu</div>
+                  <div id="caPlanned" style="font-size:20px;font-weight:700">0€</div>
+                </div>
+              </div>
+            </div>
+            <div style="width:140px;text-align:right">
+              <div style="font-size:12px;color:#777">Prochain RDV</div>
+              <div id="nextAppt" style="margin-top:6px">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:12px;color:#777">Objectif mensuel</div>
+              <div id="targetDisplay" style="font-weight:700">2000€</div>
+            </div>
+            <div style="width:60%">
+              <div class="progress"><i id="progressBar" style="width:0%"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card metrics">
+          <div>
+            <div style="font-size:12px;color:#777">CA encaissé (mois)</div>
+            <div id="caReceived" style="font-weight:700">0€</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:#777">Bénéfice net estimé</div>
+            <div id="netProfit" style="font-weight:700">0€</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:#777">URSSAF à provisionner</div>
+            <div id="urssaf" style="font-weight:700">0€</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-size:14px;font-weight:600">Alerte clientes</div>
+            <button id="openClients" class="btn">Voir clientes</button>
+          </div>
+          <div id="alerts" style="margin-top:8px"></div>
+        </div>
+      </section>
+
+      <section id="agenda" class="view" style="display:none">
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <strong>Agenda</strong>
+            <div style="font-size:12px;color:#777">Vue semaine / jour</div>
+          </div>
+          <div>
+            <button id="newApptBtn">+ Nouveau RDV</button>
+          </div>
+        </div>
+        <div class="week card" id="weekView"></div>
+      </section>
+
+      <section id="clients" class="view" style="display:none">
+        <div class="card" style="display:flex;gap:8px;align-items:center">
+          <input id="clientSearch" placeholder="Rechercher..." />
+          <select id="sortClients"><option value="name">Trier: nom</option><option value="last">Dernière visite</option><option value="spent">Total dépensé</option></select>
+          <button id="newClientBtn">Nouvelle cliente</button>
+        </div>
+        <div id="clientsList"></div>
+      </section>
+
+      <section id="finances" class="view" style="display:none">
+        <div class="card">
+          <div class="tabs" id="financeTabs">
+            <button data-tab="general" class="active">A — Vue générale</button>
+            <button data-tab="fixed">B — Dépenses fixes</button>
+            <button data-tab="one">C — Dépenses ponctuelles</button>
+            <button data-tab="invest">D — Investissements</button>
+            <button data-tab="daily">E — Dépenses journalières</button>
+          </div>
+          <div id="financeContent"></div>
+        </div>
+      </section>
+
+      <section id="settings" class="view" style="display:none">
+        <div class="card">
+          <form id="settingsForm">
+            <label>Nom de l'entreprise<input id="s_name" /></label>
+            <label>Prénom professionnelle<input id="s_owner" /></label>
+            <label>Objectif mensuel (€)<input id="s_target" type="number" /></label>
+            <label>Taux URSSAF (%)<input id="s_urssaf" type="number" step="0.1" /></label>
+            <label>Seuil inactivité (semaines)<input id="s_inactive_weeks" type="number" /></label>
+            <label>Pause minimale entre RDV (min)<input id="s_min_gap" type="number" /></label>
+            <label>Politique d'annulation<textarea id="s_policy"></textarea></label>
+            <label>Couleur principale de l'interface (thème)<input id="s_theme" type="color" /></label>
+            <div style="margin-top:10px;display:flex;gap:8px">
+              <button type="submit">Sauvegarder</button>
+              <button type="button" id="resetData">Réinitialiser les données</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-nav card">
+    <button data-view="dashboard" class="active">🏠<span>Tableau</span></button>
+    <button data-view="agenda">📅<span>Agenda</span></button>
+    <button data-view="clients">👥<span>Clientes</span></button>
+    <button data-view="finances">💰<span>Finances</span></button>
+    <button data-view="settings">⚙️<span>Paramètres</span></button>
+  </nav>
+
+  <!-- Modal sheet -->
+  <div class="modal" id="modal">
+    <div class="sheet card" id="modalContent"></div>
+  </div>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', function(){
+  try {
+      
+    console.log('AISSATA: DOMContentLoaded — initializing')
+    // Key and demo data
+    const KEY='aissata_v1'
+    const services = [
+      {id:'gel-pose',name:'Pose ongles gel',mins:120,price:80},
+      {id:'remplissage',name:'Remplissage ongles',mins:90,price:60},
+      {id:'resine',name:'Pose ongles résine',mins:120,price:85},
+      {id:'soin-visage',name:'Soin visage',mins:60,price:55},
+      {id:'epil-visage',name:'Épilation visage',mins:30,price:20},
+      {id:'epil-corps',name:'Épilation corps',mins:60,price:40},
+      {id:'manucure',name:'Manucure simple',mins:45,price:30},
+      {id:'custom',name:'Prestation personnalisée',mins:60,price:50}
+    ]
+
+    // Utilities
+    const daysBetween=(a,b)=>Math.round((b-a)/(1000*60*60*24))
+    const todayStr=()=>new Date().toISOString().slice(0,10)
+
+    // Demo initial data
+    const demo = ()=>({
+      settings:{name:'AISSATA',owner:'Esthéticienne',target:2000,urssaf:22,inactiveWeeks:6,minGap:15,policy:'Merci de prévenir 24h avant.' ,theme:'#9B59B6'},
+      clients:[
+        {id:'c1',first:'Lucie',last:'Martin',phone:'06 12 34 56 78',email:'lucie@example.com',notes:'Aime le rose',allergies:'Aucune',prefs:'French tips',visits:12,total:650,last:subtractDays(10),status:'VIP'},
+        {id:'c2',first:'Sophie',last:'Durand',phone:'06 11 22 33 44',email:'sophie@example.com',notes:'Peau sensible',allergies:'Avoine',prefs:'Matte finish',visits:2,total:80,last:subtractDays(50),status:'Inactive'},
+        {id:'c3',first:'Marion',last:'Leclerc',phone:'06 99 88 77 66',email:'marion@example.com',notes:'Cliente régulière',allergies:'',prefs:'Gel long',visits:5,total:420,last:subtractDays(20),status:'Active'}
+      ],
+      appointments: sampleAppointments(),
+      finances:{fixed:[{id:'f1',name:'Loyer',amount:400},{id:'f2',name:'Assurance',amount:30}],oneTime:[],investments:[{id:'i1',name:'Lampe UV 48W',cost:85,months:24},{id:'i2',name:'Table de soin',cost:450,months:60},{id:'i3',name:'Kit manucure',cost:120,months:18}],daily:[],payments:[]}
+    })
+
+    function subtractDays(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)}
+
+    function sampleAppointments(){
+      const base=new Date();
+      const monday = new Date(base.setDate(base.getDate()-base.getDay()+1))
+      const list=[]
+      // create 5 appts across week
+      list.push(makeAppt('a1','c1','gel-pose',monday,9))
+      list.push(makeAppt('a2','c3','manucure',monday,11))
+      list.push(makeAppt('a3','c1','soin-visage',addDays(monday,1),14))
+      list.push(makeAppt('a4','c2','epil-corps',addDays(monday,2),10))
+      list.push(makeAppt('a5','c3','remplissage',addDays(monday,3),16))
+      return list
+    }
+
+    function makeAppt(id,clientId,serviceId,date,hour){
+      const s=services.find(x=>x.id===serviceId)||services[0]
+      const d=new Date(date)
+      d.setHours(hour,0,0,0)
+      return {id,clientId,serviceId,date:d.toISOString(),duration:s.mins,status:'Confirmé',deposit:0,paid:false,price:s.price}
+    }
+    function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+
+    // Storage
+    function load(){
+      const raw=localStorage.getItem(KEY)
+      if(!raw){const data=demo();localStorage.setItem(KEY,JSON.stringify(data));return data}
+      return JSON.parse(raw)
+    }
+    function save(data){localStorage.setItem(KEY,JSON.stringify(data))}
+
+    // App state
+    let state = load()
+    // external components instances
+    let fcCalendar = null
+    let financeChart = null
+
+    // Views control
+    const views=document.querySelectorAll('.view')
+    function show(view){views.forEach(v=>v.style.display=v.id===view?'':'none');document.querySelectorAll('nav.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view))}
+
+    // Navigation
+    document.querySelectorAll('nav.bottom-nav button').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.view;show(v);if(v==='clients')renderClients();if(v==='agenda')renderWeek();if(v==='finances')renderFinances();if(v==='dashboard')renderDashboard()}))
+
+    // Initial render
+    function renderDashboard(){
+      const data=state
+      const today=new Date().toISOString().slice(0,10)
+      const todays = data.appointments.filter(a=>a.date.slice(0,10)===today)
+      document.getElementById('todayCount').innerText=todays.length
+      const caPlanned = todays.reduce((s,a)=>s+(a.price||0),0)
+      document.getElementById('caPlanned').innerText=fmtMoney(caPlanned)
+      // next appt
+      const future = data.appointments.filter(a=>new Date(a.date)>new Date())
+      future.sort((x,y)=>new Date(x.date)-new Date(y.date))
+      if(future.length){const n=future[0];const c=clientById(n.clientId);document.getElementById('nextAppt').innerText=`${c.first} ${c.last} — ${serviceById(n.serviceId).name} • ${new Date(n.date).toLocaleString()}`}else document.getElementById('nextAppt').innerText='—'
+
+      // finances
+      const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0)
+      const payments = data.finances.payments || []
+      const caReceived = payments.filter(p=>new Date(p.date)>=monthStart).reduce((s,p)=>s+p.amount,0)
+      document.getElementById('caReceived').innerText=fmtMoney(caReceived)
+      const fixedTotal = (data.finances.fixed||[]).reduce((s,f)=>s+f.amount,0)
+      const investMonthly = (data.finances.investments||[]).reduce((s,i)=>s+(i.cost/i.months),0)
+      // daily and oneTime sum for month
+      const oneTimeMonth = (data.finances.oneTime||[]).reduce((s,e)=>{const d=new Date(e.date);return d>=monthStart?s+e.amount:s},0)
+      const dailyMonth = (data.finances.daily||[]).reduce((s,e)=>{const d=new Date(e.date);return d>=monthStart?s+e.amount:s},0)
+      const charges = fixedTotal + investMonthly + oneTimeMonth + dailyMonth
+      const urssaf = caReceived*(data.settings.urssaf/100)
+      const net = caReceived - charges - urssaf
+      document.getElementById('netProfit').innerText=fmtMoney(net)
+      document.getElementById('urssaf').innerText=fmtMoney(urssaf)
+      // progress
+      const target = data.settings.target || 2000
+      document.getElementById('targetDisplay').innerText=target+"€"
+      const pct = Math.min(100, Math.round((caReceived/target)*100))
+      document.getElementById('progressBar').style.width = pct+'%'
+
+      // alerts for inactive > threshold
+      const thresholdDays = (data.settings.inactiveWeeks||6)*7
+      const alerts = data.clients.filter(c=>{const last=new Date(c.last);return daysBetween(last,new Date())>thresholdDays})
+      const alertsDiv=document.getElementById('alerts');alertsDiv.innerHTML=''
+      alerts.forEach(c=>{const el=document.createElement('div');el.className='client-row';el.innerHTML=`<div><strong>${c.first} ${c.last}</strong> — dernière: ${c.last}</div><div><button data-id="${c.id}" class="remind">Relancer</button></div>`;alertsDiv.appendChild(el)})
+      document.querySelectorAll('.remind').forEach(b=>b.addEventListener('click',e=>{alert('SMS / message envoyé à la cliente (simulation)');}))
+    }
+
+    function serviceById(id){return services.find(s=>s.id===id)||services[0]}
+    function clientById(id){return state.clients.find(c=>c.id===id)||{first:'—',last:''}}
+
+    // Week view (uses FullCalendar if available, falls back to simple list)
+    function mapEvent(a){
+      const s = serviceById(a.serviceId)
+      const c = clientById(a.clientId)
+      const start = a.date
+      const end = new Date(new Date(a.date).getTime() + (s.mins*60000)).toISOString()
+      return {id:a.id, title: `${c.first} ${c.last} — ${s.name}`, start, end, extendedProps:{price:a.price}}
+    }
+
+    function renderWeek(){
+      const container=document.getElementById('weekView');
+      // If FullCalendar is loaded, use it for a richer interactive calendar
+      if(window.FullCalendar){
+        if(!fcCalendar){
+          fcCalendar = new FullCalendar.Calendar(container, {
+            initialView: 'timeGridWeek',
+            height: 'auto',
+            nowIndicator: true,
+            headerToolbar: false,
+            allDaySlot: false,
+            slotMinTime: '07:00:00',
+            slotMaxTime: '20:00:00',
+            events: state.appointments.map(mapEvent),
+            eventClick: function(info){ openApptEditor(info.event.id) }
+          })
+          fcCalendar.render()
+        } else {
+          fcCalendar.removeAllEvents()
+          fcCalendar.addEventSource(state.appointments.map(mapEvent))
+        }
+      } else {
+        // fallback simple week rendering
+        container.innerHTML=''
+        const startOfWeek = getMonday(new Date())
+        for(let i=0;i<7;i++){
+          const d=addDays(startOfWeek,i)
+          const dayDiv=document.createElement('div');dayDiv.className='day'
+          dayDiv.innerHTML=`<div style="font-weight:700">${d.toLocaleDateString(undefined,{weekday:'short',day:'2-digit'})}</div><div id="day-${i}"></div>`
+          container.appendChild(dayDiv)
+          const list=state.appointments.filter(a=>a.date.slice(0,10)===d.toISOString().slice(0,10))
+          list.sort((a,b)=>new Date(a.date)-new Date(b.date))
+          const slotDiv=dayDiv.querySelector('#day-'+i)
+          list.forEach(a=>{
+            const s=serviceById(a.serviceId);const c=clientById(a.clientId)
+            const ap=document.createElement('div');ap.className='appt'
+            ap.innerHTML=`<div style="font-weight:600">${c.first} ${c.last}</div><div style="font-size:12px">${s.name} • ${new Date(a.date).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</div><div style="margin-top:6px"><button data-id="${a.id}" class="pay">Encaisser</button> <button data-id="${a.id}" class="edit">✏️</button></div>`
+            slotDiv.appendChild(ap)
+          })
+        }
+        document.querySelectorAll('.pay').forEach(b=>b.addEventListener('click',e=>{const id=e.target.dataset.id;markPaid(id)}))
+        document.querySelectorAll('.edit').forEach(b=>b.addEventListener('click',e=>{const id=e.target.dataset.id;openApptEditor(id)}))
+      }
+    }
+
+    function getMonday(d){const x=new Date(d);const day=x.getDay();const diff=x.getDate() - day + (day===0? -6:1);return new Date(x.setDate(diff))}
+
+    // Payment
+    function markPaid(id){const ap=state.appointments.find(a=>a.id===id);if(!ap)return;ap.paid=true;state.finances.payments.push({id:'p'+Date.now(),apptId:id,amount:ap.price,date:new Date().toISOString()});save(state);renderWeek();renderDashboard();}
+
+    // Appointment creation/edit
+    document.getElementById('newApptBtn').addEventListener('click',()=>openApptEditor())
+
+    function openApptEditor(id){const modal=document.getElementById('modal');const sheet=document.getElementById('modalContent');modal.classList.add('open');sheet.innerHTML=''
+      const ap = state.appointments.find(a=>a.id===id) || {id:'a'+Date.now(),clientId:'',serviceId:services[0].id,date:todayStr()+'T09:00:00',duration:60,deposit:0,status:'En attente',price:services[0].price}
+      const clientOptions = state.clients.map(c=>`<option value="${c.id}" ${c.id===ap.clientId?'selected':''}>${c.first} ${c.last}</option>`).join('')
+      const serviceOptions = services.map(s=>`<option value="${s.id}" ${s.id===ap.serviceId?'selected':''}>${s.name} — ${s.mins}min</option>`).join('')
+      sheet.innerHTML = `<h3>${id?'Éditer RDV':'Nouveau RDV'}</h3>
+        <label>Cliente<select id="m_client">${clientOptions}</select></label>
+        <label>Prestation<select id="m_service">${serviceOptions}</select></label>
+        <label>Date<input id="m_date" type="date" value="${ap.date.slice(0,10)}"/></label>
+        <label>Heure<input id="m_time" type="time" value="${new Date(ap.date).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}"/></label>
+        <label>Statut<select id="m_status"><option>Confirmé</option><option>En attente</option><option>Annulé</option><option>Honoré</option></select></label>
+        <label>Acompte (€)<input id="m_deposit" type="number" value="${ap.deposit||0}"/></label>
+        <div style="margin-top:10px"><button id="saveAppt">Enregistrer</button> <button id="cancelAppt">Annuler</button></div>`
+      // events
+      sheet.querySelector('#m_service').addEventListener('change',e=>{const s=serviceById(e.target.value);})
+      sheet.querySelector('#saveAppt').addEventListener('click',()=>{
+        const clientId = sheet.querySelector('#m_client').value
+        const serviceId = sheet.querySelector('#m_service').value
+        const date = sheet.querySelector('#m_date').value
+        const time = sheet.querySelector('#m_time').value
+        const status = sheet.querySelector('#m_status').value
+        const deposit = Number(sheet.querySelector('#m_deposit').value||0)
+        const sObj = serviceById(serviceId)
+        const start = new Date(date+'T'+time)
+        const end = new Date(start.getTime() + sObj.mins*60000)
+        // check overlaps
+        const minGap = (state.settings.minGap||15)*60000
+        const conflict = state.appointments.find(a=>{
+          const aStart=new Date(a.date);const aEnd=new Date(aStart.getTime()+ (serviceById(a.serviceId).mins*60000))
+          return (start< aEnd + minGap) && (end > aStart - minGap) && (!id || a.id!==id)
+        })
+        if(conflict){alert('Conflit de créneau — choisissez une autre heure');return}
+        const apObj = {id:ap.id,clientId,serviceId,date:start.toISOString(),duration:sObj.mins,status,deposit,paid:ap.paid||false,price:sObj.price}
+        const idx = state.appointments.findIndex(x=>x.id===apObj.id)
+        if(idx>=0) state.appointments[idx]=apObj; else state.appointments.push(apObj)
+        save(state);modal.classList.remove('open');renderWeek();renderDashboard();
+      })
+      sheet.querySelector('#cancelAppt').addEventListener('click',()=>{modal.classList.remove('open')})
+    }
+
+    document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal'){e.currentTarget.classList.remove('open')}})
+
+    // Clients
+    document.getElementById('newClientBtn').addEventListener('click',()=>openClientEditor())
+    function openClientEditor(id){const modal=document.getElementById('modal');const sheet=document.getElementById('modalContent');modal.classList.add('open');sheet.innerHTML=''
+      const c = state.clients.find(x=>x.id===id) || {id:'c'+Date.now(),first:'',last:'',phone:'',email:'',allergies:'',prefs:'',notes:'',visits:0,total:0,last:todayStr(),status:'Active'}
+      sheet.innerHTML=`<h3>${id?'Éditer cliente':'Nouvelle cliente'}</h3>
+        <label>Prénom<input id="c_first" value="${c.first}"/></label>
+        <label>Nom<input id="c_last" value="${c.last}"/></label>
+        <label>Téléphone<input id="c_phone" value="${c.phone}"/></label>
+        <label>Email<input id="c_email" value="${c.email}"/></label>
+        <label>Allergies / C-I<textarea id="c_all">${c.allergies}</textarea></label>
+        <label>Préférences<textarea id="c_prefs">${c.prefs}</textarea></label>
+        <label>Notes<textarea id="c_notes">${c.notes}</textarea></label>
+        <div style="margin-top:10px"><button id="saveClient">Enregistrer</button> <button id="closeClient">Fermer</button></div>`
+      sheet.querySelector('#saveClient').addEventListener('click',()=>{
+        c.first=sheet.querySelector('#c_first').value;c.last=sheet.querySelector('#c_last').value;c.phone=sheet.querySelector('#c_phone').value;c.email=sheet.querySelector('#c_email').value;c.allergies=sheet.querySelector('#c_all').value;c.prefs=sheet.querySelector('#c_prefs').value;c.notes=sheet.querySelector('#c_notes').value
+        const idx=state.clients.findIndex(x=>x.id===c.id);if(idx>=0) state.clients[idx]=c; else state.clients.push(c)
+        save(state);modal.classList.remove('open');renderClients();renderDashboard();
+      })
+      sheet.querySelector('#closeClient').addEventListener('click',()=>modal.classList.remove('open'))
+    }
+
+    function renderClients(){
+      const list=document.getElementById('clientsList');list.innerHTML=''
+      const q=document.getElementById('clientSearch').value.toLowerCase()
+      let arr=state.clients.slice()
+      const sort=document.getElementById('sortClients').value
+      if(sort==='name') arr.sort((a,b)=>a.last.localeCompare(b.last))
+      if(sort==='last') arr.sort((a,b)=>new Date(b.last)-new Date(a.last))
+      if(sort==='spent') arr.sort((a,b)=>b.total - a.total)
+      arr = arr.filter(c=> (c.first+' '+c.last).toLowerCase().includes(q) || (c.phone||'').includes(q))
+      const thresholdDays = (state.settings.inactiveWeeks||6)*7
+      arr.forEach(c=>{
+        const el=document.createElement('div');el.className='card client-row';
+        const lastDays = daysBetween(new Date(c.last), new Date())
+        const inactive = lastDays > thresholdDays
+        // VIP logic
+        if((c.visits||0)>10 || (c.total||0)>500) c.status='VIP'
+        el.innerHTML = `<div><strong>${c.first} ${c.last}</strong><div style="font-size:12px;color:#666">Dernier RDV: ${c.last} • Total: ${fmtMoney(c.total)}</div></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><div class="badge ${inactive?'red':(c.status==='VIP'?'purple':'')}">${inactive?'Inactive':(c.status==='VIP'?'VIP':c.status)}</div><div><button data-id="${c.id}" class="openClient">Ouvrir</button></div></div>`
+        list.appendChild(el)
+      })
+      document.querySelectorAll('.openClient').forEach(b=>b.addEventListener('click',e=>openClientEditor(e.target.dataset.id)))
+    }
+    document.getElementById('clientSearch').addEventListener('input',renderClients);document.getElementById('sortClients').addEventListener('change',renderClients)
+
+    // Finances
+    document.getElementById('financeTabs').addEventListener('click',e=>{if(e.target.dataset.tab){document.querySelectorAll('#financeTabs button').forEach(b=>b.classList.toggle('active',b===e.target));renderFinances(e.target.dataset.tab)}})
+    function renderFinances(tab='general'){
+      const c=document.getElementById('financeContent');c.innerHTML=''
+      if(tab==='general'){
+        const payments = state.finances.payments||[]
+        const monthStart=new Date();monthStart.setDate(1);monthStart.setHours(0,0,0,0)
+        const caReceived = payments.filter(p=>new Date(p.date)>=monthStart).reduce((s,p)=>s+p.amount,0)
+        const fixedTotal = (state.finances.fixed||[]).reduce((s,f)=>s+f.amount,0)
+        const investMonthly = (state.finances.investments||[]).reduce((s,i)=>s+(i.cost/i.months),0)
+        const oneTimeMonth = (state.finances.oneTime||[]).reduce((s,e)=>{const d=new Date(e.date);return d>=monthStart?s+e.amount:s},0)
+        const dailyMonth = (state.finances.daily||[]).reduce((s,e)=>{const d=new Date(e.date);return d>=monthStart?s+e.amount:s},0)
+        const charges = fixedTotal + investMonthly + oneTimeMonth + dailyMonth
+        const urssaf = caReceived*(state.settings.urssaf/100)
+        const net = caReceived - charges - urssaf
+        c.innerHTML = `<div style="display:flex;gap:10px"><div style="flex:1"><div class="card"><div>CA encaissé (mois)</div><div style="font-weight:700">${fmtMoney(caReceived)}</div></div><div class="card"><div>Total charges</div><div style="font-weight:700">${fmtMoney(charges)}</div></div></div><div style="width:260px"><div class="card"><div>URSSAF (${state.settings.urssaf}%)</div><div style="font-weight:700">${fmtMoney(urssaf)}</div></div><div class="card"><div>Bénéfice net</div><div style="font-weight:700">${fmtMoney(net)}</div></div></div></div><canvas id="chart" width="600" height="160"></canvas>`
+        drawChart()
+      }
+      if(tab==='fixed'){
+        c.innerHTML = `<div><button id="addFixed">Ajouter poste fixe</button><div id="fixedList"></div></div>`
+        document.getElementById('addFixed').addEventListener('click',()=>{const name=prompt('Nom poste');const amt=Number(prompt('Montant mensuel'));if(name){state.finances.fixed.push({id:'f'+Date.now(),name,amount:amt});save(state);renderFinances('fixed')}})
+        const fl = document.getElementById('fixedList');fl.innerHTML=''
+        state.finances.fixed.forEach(f=>{const el=document.createElement('div');el.className='card';el.innerHTML=`<div style="display:flex;justify-content:space-between"><div>${f.name}</div><div>${fmtMoney(f.amount)}</div></div>`;fl.appendChild(el)})
+      }
+      if(tab==='one'){
+        c.innerHTML = `<div><button id="addOne">Ajouter dépense ponctuelle</button><div id="oneList"></div></div>`
+        document.getElementById('addOne').addEventListener('click',()=>{const d=prompt('Date (YYYY-MM-DD)');const desc=prompt('Description');const amt=Number(prompt('Montant'));const cat=prompt('Catégorie');if(d){state.finances.oneTime.push({id:'o'+Date.now(),date:d,desc,amount:amt,cat});save(state);renderFinances('one')}})
+        const ol=document.getElementById('oneList');ol.innerHTML=''
+        state.finances.oneTime.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach(o=>{const el=document.createElement('div');el.className='card';el.innerHTML=`<div style="display:flex;justify-content:space-between"><div><strong>${o.desc}</strong><div style="font-size:12px;color:#666">${o.date} • ${o.cat}</div></div><div>${fmtMoney(o.amount)} <button data-id="${o.id}" class="delOne">Suppr</button></div></div>`;ol.appendChild(el)})
+        document.querySelectorAll('.delOne').forEach(b=>b.addEventListener('click',e=>{const id=e.target.dataset.id;state.finances.oneTime=state.finances.oneTime.filter(x=>x.id!==id);save(state);renderFinances('one')}))
+      }
+      if(tab==='invest'){
+        c.innerHTML = `<div><button id="addInvest">Ajouter investissement</button><div id="investList"></div></div>`
+        document.getElementById('addInvest').addEventListener('click',()=>{const name=prompt('Nom');const cost=Number(prompt('Coût total'));const months=Number(prompt('Durée (mois)'));if(name){state.finances.investments.push({id:'i'+Date.now(),name,cost,months});save(state);renderFinances('invest')}})
+        const il=document.getElementById('investList');il.innerHTML=''
+        state.finances.investments.forEach(i=>{const monthly=(i.cost/i.months);const el=document.createElement('div');el.className='card';el.innerHTML=`<div style="display:flex;justify-content:space-between"><div>${i.name}<div style="font-size:12px;color:#666">${i.months} mois</div></div><div>${fmtMoney(monthly)}/mois</div></div>`;il.appendChild(el)})
+      }
+      if(tab==='daily'){
+        c.innerHTML = `<div><button id="addDaily">Saisie rapide</button><div id="dailyList"></div></div>`
+        document.getElementById('addDaily').addEventListener('click',()=>{const d=prompt('Date (YYYY-MM-DD)')||todayStr();const cat=prompt('Catégorie')||'Autre';const amt=Number(prompt('Montant'));if(amt){state.finances.daily.push({id:'d'+Date.now(),date:d,cat,amount:amt});save(state);renderFinances('daily')}})
+        const dl=document.getElementById('dailyList');dl.innerHTML=''
+        state.finances.daily.slice().reverse().forEach(e=>{const el=document.createElement('div');el.className='card';el.innerHTML=`<div style="display:flex;justify-content:space-between"><div>${e.date}<div style="font-size:12px;color:#666">${e.cat}</div></div><div>${fmtMoney(e.amount)}</div></div>`;dl.appendChild(el)})
+      }
+    }
+
+    function drawChart(){
+      const ctx=document.getElementById('chart');if(!ctx) return;
+      const now=new Date();const months=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d)}
+      const labels = months.map(m=>m.toLocaleString(undefined,{month:'short'}))
+      const ca = months.map(m=>{const start=new Date(m);const end=new Date(m.getFullYear(),m.getMonth()+1,1);return state.finances.payments.filter(p=>new Date(p.date)>=start && new Date(p.date)<end).reduce((s,p)=>s+p.amount,0)})
+      const ch = months.map(m=>{const start=new Date(m);const end=new Date(m.getFullYear(),m.getMonth()+1,1);const fixed=(state.finances.fixed||[]).reduce((s,f)=>s+f.amount,0);const one=(state.finances.oneTime||[]).filter(e=>new Date(e.date)>=start && new Date(e.date)<end).reduce((s,e)=>s+e.amount,0);const daily=(state.finances.daily||[]).filter(e=>new Date(e.date)>=start && new Date(e.date)<end).reduce((s,e)=>s+e.amount,0);const invest=(state.finances.investments||[]).reduce((s,i)=>s+(i.cost/i.months),0);return fixed+one+daily+invest})
+      const data = {labels, datasets:[{label:'CA',data:ca,backgroundColor:'#9B59B6'},{label:'Charges',data:ch,backgroundColor:'#F8C8D4'}]}
+      if(window.Chart){
+        if(financeChart){financeChart.data = data;financeChart.update();return}
+        financeChart = new Chart(ctx, {type:'bar',data,options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true}}}})
+      } else {
+        drawChartFallback(ctx, labels, ca, ch)
+      }
+    }
+
+    function drawChartFallback(ctx, labels, ca, ch){
+      // simple bar chart fallback using canvas drawing (works with file://)
+      const c = ctx.getContext('2d');
+      const W = ctx.width, H = ctx.height; c.clearRect(0,0,W,H);
+      const pad = 30; const cols = labels.length; const bw = (W - pad*2) / (cols*2);
+      const maxv = Math.max(...ca, ...ch, 100);
+      c.font = '12px Poppins, sans-serif'; c.fillStyle='#666';
+      labels.forEach((lab,i)=>{ const x = pad + i*(bw*2 + 10);
+        const cv = ca[i]; const hv = Math.round((cv/maxv)*(H-pad*2)); c.fillStyle='#9B59B6'; c.fillRect(x, H-pad-hv, bw, hv);
+        const chv = ch[i]; const hh = Math.round((chv/maxv)*(H-pad*2)); c.fillStyle='#F8C8D4'; c.fillRect(x+bw, H-pad-hh, bw, hh);
+        c.fillStyle='#333'; c.fillText(lab, x, H-6);
+      })
+    }
+
+    // Settings
+    const sf=document.getElementById('settingsForm');
+    function loadSettings(){
+      const s=state.settings
+      document.getElementById('s_name').value=s.name
+      document.getElementById('s_owner').value=s.owner
+      document.getElementById('s_target').value=s.target
+      document.getElementById('s_urssaf').value=s.urssaf
+      document.getElementById('s_inactive_weeks').value=s.inactiveWeeks
+      document.getElementById('s_min_gap').value=s.minGap
+      document.getElementById('s_policy').value=s.policy
+      document.getElementById('s_theme').value=s.theme
+      document.getElementById('bizName').innerText=s.name
+      document.getElementById('ownerName').innerText=s.owner
+    }
+    sf.addEventListener('submit',e=>{e.preventDefault();state.settings.name=document.getElementById('s_name').value;state.settings.owner=document.getElementById('s_owner').value;state.settings.target=Number(document.getElementById('s_target').value);state.settings.urssaf=Number(document.getElementById('s_urssaf').value);state.settings.inactiveWeeks=Number(document.getElementById('s_inactive_weeks').value);state.settings.minGap=Number(document.getElementById('s_min_gap').value);state.settings.policy=document.getElementById('s_policy').value;state.settings.theme=document.getElementById('s_theme').value;save(state);loadSettings();alert('Paramètres enregistrés')})
+    document.getElementById('resetData').addEventListener('click',()=>{if(confirm('Réinitialiser les données de démonstration ?')){localStorage.removeItem(KEY);state=load();loadSettings();renderDashboard();}})
+
+    // Helpers
+    function fmtMoney(v){return Number(v||0).toFixed(2)+'€'}
+
+    // init
+    loadSettings();renderDashboard();renderWeek();
+    // initial view
+    show('dashboard')
+
+    // expose some for debugging
+    window.AISSATA = {state,save}
+  } catch(err){
+    console.error('AISSATA initialization error', err)
+    // graceful fallback: ensure nav visible and demo data loaded
+    try{state = state || (function(){const raw=localStorage.getItem('aissata_v1');if(!raw){const d=(function(){return {settings:{name:'AISSATA',owner:'Esthéticienne',target:2000,urssaf:22,inactiveWeeks:6,minGap:15,policy:'',theme:'#9B59B6'},clients:[],appointments:[],finances:{fixed:[],oneTime:[],investments:[],daily:[],payments:[]}}})();localStorage.setItem('aissata_v1',JSON.stringify(d));return d} return JSON.parse(raw)})();}catch(e){}
+    // minimal nav handlers so bottom menu works even on failure
+    try{
+      const navButtons=document.querySelectorAll('nav.bottom-nav button');
+      navButtons.forEach(b=>b.addEventListener('click',()=>{
+        const v=b.dataset.view;
+        document.querySelectorAll('.view').forEach(view=>view.style.display=view.id===v?'':'none');
+        navButtons.forEach(nb=>nb.classList.toggle('active', nb===b));
+      }))
+      // ensure dashboard visible
+      document.querySelectorAll('.view').forEach(view=>view.style.display=view.id==='dashboard'?'':'none')
+      navButtons.forEach(nb=>nb.classList.toggle('active', nb.dataset.view==='dashboard'))
+    }catch(e){}
+  }
+  });
+  </script>
+</body>
+</html>

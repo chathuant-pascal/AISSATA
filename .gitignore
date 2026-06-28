@@ -1,0 +1,9 @@
+# AISSATA .gitignore
+node_modules/
+.vscode/
+.env
+*.log
+.DS_Store
+Thumbs.db
+/.cache
+/.idea
